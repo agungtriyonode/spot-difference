@@ -144,23 +144,32 @@ function panelAt(mx, my) {
   return null;
 }
 
+// A click finds a diff only inside one of its declared hit circles, at
+// the declared radius exactly (the validator's 16px glow margin is for
+// the pixel proof, never for clicks). A swap declares one tight circle
+// per recoloured prop, so the unchanged wall between them stays wrong.
+function diffClicked(diff, localX, localY) {
+  var hits = diff.hits || [diff.hit];
+  for (var i = 0; i < hits.length; i++) {
+    var dx = localX - hits[i].x, dy = localY - hits[i].y;
+    if (dx * dx + dy * dy <= hits[i].r * hits[i].r) return true;
+  }
+  return false;
+}
+
 function clickPanel(mx, my) {
   var hit = panelAt(mx, my);
   if (!hit) return;
   var left = remainingDiffs();
   for (var i = 0; i < left.length; i++) {
-    var d = left[i];
-    var dx = hit.localX - d.hit.x, dy = hit.localY - d.hit.y;
-    if (dx * dx + dy * dy <= d.hit.r * d.hit.r) {
-      registerFind(d, hit.origin.x, hit.origin.y);
+    if (diffClicked(left[i], hit.localX, hit.localY)) {
+      registerFind(left[i], hit.origin.x, hit.origin.y);
       return;
     }
   }
   // clicking an already-found difference is not a mistake
   for (var j = 0; j < G.found.length; j++) {
-    var f = G.found[j];
-    var fx = hit.localX - f.hit.x, fy = hit.localY - f.hit.y;
-    if (fx * fx + fy * fy <= f.hit.r * f.hit.r) return;
+    if (diffClicked(G.found[j], hit.localX, hit.localY)) return;
   }
   registerWrong(hit.localX, hit.localY, hit.name);
 }
@@ -250,12 +259,15 @@ function drawPlay(G, c) {
     }
   }
 
-  // found markers on both panels
+  // found markers on both panels — one ring per declared hit circle,
+  // so a found swap rings both recoloured props
   G.found.forEach(function (diff) {
     var marker = G.markers.filter(function (m) { return m.diff === diff; })[0];
     var age = marker ? G.frames - marker.frame : 999;
-    drawMarker(c, PANEL_A.x + diff.hit.x, PANEL_A.y + diff.hit.y, diff.hit.r, age);
-    drawMarker(c, PANEL_B.x + diff.hit.x, PANEL_B.y + diff.hit.y, diff.hit.r, age);
+    (diff.hits || [diff.hit]).forEach(function (hit) {
+      drawMarker(c, PANEL_A.x + hit.x, PANEL_A.y + hit.y, hit.r, age);
+      drawMarker(c, PANEL_B.x + hit.x, PANEL_B.y + hit.y, hit.r, age);
+    });
   });
 
   // wrong-click ripples

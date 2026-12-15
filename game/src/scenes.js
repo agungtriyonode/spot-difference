@@ -3,10 +3,14 @@
 // Panel A draws props as listed. Panel B draws the same props with the
 // active differences applied (see render.js). Tier 7/8/10 activates the
 // first 7/8/10 diffs; inactive diffs are identical on both panels.
-// Each diff: { id, propId, op, params, hit:{x,y,r}, clue } where op is one
-// of remove / add / recolor / move / scale / mirror / count / swap, and
-// clue is the story fragment the find reveals. Wren, the ferryman's
-// daughter, crossed ahead of you and touched one thing at every stop.
+// Each diff: { id, propId, op, params, hit:{x,y,r}, hits:[hit,...], clue }
+// where op is one of remove / add / recolor / move / scale / mirror /
+// count / swap, and clue is the story fragment the find reveals. `hit` is
+// the primary circle (hint quarter, particles); `hits` lists every circle
+// a click may land in — a swap that recolours two distant props declares
+// one tight circle per prop instead of one loose circle spanning both.
+// Wren, the ferryman's daughter, crossed ahead of you and touched one
+// thing at every stop.
 'use strict';
 
 function P(id, painter, x, y, scale, color, layer, extra) {
@@ -14,8 +18,11 @@ function P(id, painter, x, y, scale, color, layer, extra) {
   if (extra) for (var k in extra) prop[k] = extra[k];
   return prop;
 }
-function D(id, propId, op, params, hx, hy, hr, clue) {
-  return { id: id, propId: propId, op: op, params: params || {}, hit: { x: hx, y: hy, r: hr }, clue: clue };
+function D(id, propId, op, params, hx, hy, hr, clue, hit2) {
+  var hit = { x: hx, y: hy, r: hr };
+  var hits = [hit];
+  if (hit2) hits.push({ x: hit2[0], y: hit2[1], r: hit2[2] });
+  return { id: id, propId: propId, op: op, params: params || {}, hit: hit, hits: hits, clue: clue };
 }
 
 var SCENES = [
@@ -147,7 +154,10 @@ var SCENES = [
       D('d-scope', 'telescope', 'scale', { factor: 1.18 }, 300, 315, 108, 'The telescope was raised and aimed at the ferry lane.'),
       D('d-globe', 'globe', 'recolor', { color: '#2e8f86' }, 96, 386, 58, 'Someone spun the globe to the teal ocean. Her route, marked.'),
       D('d-candle', 'candle-obs', 'remove', {}, 492, 392, 48, 'The candle is out and gone. She reads by starlight.'),
-      D('d-chartclock', 'chart-1', 'swap', { otherId: 'clock-obs' }, 199, 139, 140, 'Chart and clock traded colours — a joke only she would leave.'),
+      // swap touches two props 182px apart: one tight circle each
+      // (chart frame 108,150 r46; clock ring 290,128 r38), never a
+      // single loose circle over the unchanged wall between them.
+      D('d-chartclock', 'chart-1', 'swap', { otherId: 'clock-obs' }, 108, 150, 46, 'Chart and clock traded colours — a joke only she would leave.', [290, 128, 38]),
       D('d-books', 'books-obs', 'count', { extra: P('books-extra', 'bookStack', 420, 344, 0.72, '#2e8f86', 4) }, 420, 366, 72, 'One more stack of star atlases. She was checking tides.'),
       D('d-key', null, 'add', { prop: P('key-new', 'key', 356, 420, 0.95, '#d9a441', 4, { rot: -0.3 }) }, 356, 420, 54, 'A brass key on the desk. For the sleeper train, perhaps.'),
       D('d-plant', 'plant-obs', 'move', { dx: -46, dy: 6 }, 500, 462, 82, 'The fern was moved into the moonlight. She tends things.'),

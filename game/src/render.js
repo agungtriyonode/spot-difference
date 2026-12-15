@@ -83,9 +83,14 @@ function prerenderScene(scene, tier) {
 }
 
 // Pixel proof for one scene: with zero diffs the panels must be identical;
-// with all diffs active, every changed pixel must lie inside a declared
-// hit circle (plus a small margin for glow), and every diff must change
-// at least a minimum number of pixels so it is fair to hunt.
+// with all diffs active, every changed pixel must lie inside one of the
+// diff's declared hit circles (diff.hits — a swap declares one tight
+// circle per recoloured prop), expanded by a fixed 16px margin that
+// absorbs glow/antialiasing spill around the painted change. The 16px
+// margin applies to this pixel proof only; click detection in game.js
+// uses the declared radius exactly, with no margin. Every diff must also
+// change at least 220 pixels (counted once per diff, however many of its
+// circles a pixel falls in) so it is fair to hunt.
 function validateScene(scene) {
   var zero = prerenderScene(scene, 0);
   var full = prerenderScene(scene, scene.diffs.length);
@@ -109,9 +114,11 @@ function validateScene(scene) {
       changedPixels++;
       var inside = false;
       for (var d = 0; d < scene.diffs.length; d++) {
-        var hit = scene.diffs[d].hit;
-        var dx = x - hit.x, dy = y - hit.y, r = hit.r + 16; // glow/antialias margin
-        if (dx * dx + dy * dy <= r * r) { inside = true; perDiff[d]++; }
+        var hits = scene.diffs[d].hits || [scene.diffs[d].hit];
+        for (var k = 0; k < hits.length; k++) {
+          var dx = x - hits[k].x, dy = y - hits[k].y, r = hits[k].r + 16; // 16px glow margin, proof only
+          if (dx * dx + dy * dy <= r * r) { inside = true; perDiff[d]++; break; }
+        }
       }
       if (!inside) outsidePixels++;
     }
